@@ -170,14 +170,18 @@ It locates the header row by searching for a row containing `"Time"` or
 `"speed"`. Column binding is case-insensitive keyword matching unless the user
 overrode it — column order doesn't matter. Missing columns default to `0f`.
 Rows are split with `splitRow()`, which honours double-quoted fields containing
-commas; blank/numeric leading rows are skipped.
+commas; blank/numeric leading rows are skipped. A blank cell takes the
+column's latest known value. When several headers match, `autoKeywords` order
+decides (e.g. boost prefers the relative column over BimmerLink's
+absolute/reference ones).
 
 `compact()` is skipped when the `Time` column is unmapped or disabled, since
 without it there are no cycle boundaries to detect.
 
 ### Filename Convention
 
-`Log-YYYY-MM-DD--HH-mm-ss.csv` encodes session start datetime. `LogFileName`
+`Log-YYYY-MM-DD--HH-mm-ss.csv` and `BimmerLink-Log-YYYY-MM-DD-HH-mm-ss.csv`
+encode session start datetime. `LogFileName`
 parses it; the CSV `Time` column is a float offset in seconds from that start.
 When a filename matches, time-based charts render `HH:mm:ss` clock labels instead
 of raw seconds on the X-axis.
@@ -274,7 +278,8 @@ read a header from any CSV via `CsvParser.readHeader()` without a full parse.
 - **Power unit toggle** (`PowerUnit` PS/HP) appears on Power and Dyno tabs and
   drives both the chart series and the stats summary.
 - **Row reconstruction** (`CsvParser.compact()`): the logger streams **one value
-  per row**, carrying prior values forward, so many raw rows share the same
+  per row** (`Log-*` repeats prior values, `BimmerLink-Log-*` leaves them blank
+  and the parser carries them forward), so many raw rows share the same
   `Time`; only the last row of each consecutive equal-`Time` run is a complete
   sample. If `Time` is absent/constant raw rows are returned unchanged.
 - **Dyno estimate** (`LogSession.dynoCurve`): all points with `rpm > 500` and

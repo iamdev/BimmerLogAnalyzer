@@ -4,9 +4,10 @@ package com.bimmerdyno.data
  * Every value [OBDDataPoint] can hold, together with how it is found in a CSV.
  *
  * [autoKeywords] drives auto-detection: a header matches when it *contains* one
- * of the keywords (case-insensitive). The first matching header in file order
- * wins, so keywords are deliberately specific ("engine torque" rather than
- * "torque") to avoid stealing a neighbouring column.
+ * of the keywords (case-insensitive). Keywords are in priority order: the first
+ * one that matches any header wins, and between headers matching the same
+ * keyword the first in file order wins. Keep them specific ("engine torque"
+ * rather than "torque") to avoid stealing a neighbouring column.
  *
  * [key] is the stable identifier used for persistence — never rename it, or
  * saved mappings from an older install stop resolving.
@@ -23,7 +24,9 @@ enum class LogField(
     RPM("rpm", "รอบเครื่อง (RPM)", "rpm", listOf("engine speed", "rpm")),
     TORQUE("torque", "แรงบิด (Torque)", "Nm", listOf("current engine torque", "engine torque")),
     CLUTCH_TORQUE("clutch_torque", "แรงบิดคลัตช์", "Nm", listOf("clutch torque")),
-    BOOST("boost", "บูสต์ (Boost)", "bar", listOf("boost pressure")),
+    // BimmerLink also logs "absolute source" and "reference" boost columns; the
+    // charts want the relative one: "Boost Pressure (bar) relative"
+    BOOST("boost", "บูสต์ (Boost)", "bar", listOf("boost pressure (bar)", "boost pressure bar", "boost pressure")),
     THROTTLE("throttle", "คันเร่ง (Throttle)", "%", listOf("accelerator pedal", "throttle")),
     ACCELERATION("acceleration", "อัตราเร่ง", "m/s2", listOf("vehicle acceleration", "acceleration m")),
     EXHAUST_PRESSURE("exhaust_pressure", "แรงดันไอเสีย", "bar", listOf("exhaust pressure")),

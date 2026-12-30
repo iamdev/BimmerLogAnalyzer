@@ -17,9 +17,16 @@ object CsvParser {
         val header = findHeader(lines) ?: return Parsed(emptyList(), null)
         val colIndex = resolveIndices(header.columns, mapping)
 
+        // Latest known value of each column, carried into rows that leave it blank
+        val latest = FloatArray(header.columns.size)
         val raw = lines.drop(header.rowIndex + 1)
             .filter { it.isNotBlank() }
-            .mapNotNull { line -> parseLine(line, colIndex) }
+            .map { line ->
+                splitRow(line).forEachIndexed { i, cell ->
+                    if (i < latest.size) cell.trim().toFloatOrNull()?.let { latest[i] = it }
+                }
+                toPoint(latest, colIndex)
+            }
 
         return Parsed(compact(raw, colIndex), header)
     }
@@ -68,15 +75,18 @@ object CsvParser {
     }
 
     private fun autoDetect(lowerHeaders: List<String>, field: LogField): Int =
-        lowerHeaders.indexOfFirst { h -> field.autoKeywords.any { h.contains(it) } }
+        field.autoKeywords.firstNotNullOfOrNull { k ->
+            lowerHeaders.indexOfFirst { it.contains(k) }.takeIf { it >= 0 }
+        } ?: NOT_FOUND
 
     /**
-     * The logger streams **one value per row**, carrying every previously-set
-     * value forward, e.g.
+     * The logger streams **one value per row**. `Log-*.csv` repeats every
+     * previously-set value; `BimmerLink-Log-*.csv` leaves the other cells blank
+     * and [parse] carries them forward, so both arrive here as e.g.
      * ```
      * 1,0,0   1,2,0   1,2,3   4,2,3   4,5,3   4,5,6
      * ```
-     * forms only two complete samples: `1,2,3` and `4,5,6`. A complete sample
+     * This forms only two complete samples: `1,2,3` and `4,5,6`. A complete sample
      * is the fully-accumulated row right before the `Time` column advances, so
      * we keep the **last** row of each consecutive equal-time run. When the time
      * column is unmapped or constant we cannot detect cycle boundaries, so the
@@ -97,34 +107,25 @@ object CsvParser {
         return out
     }
 
-    private fun parseLine(line: String, c: Map<LogField, Int>): OBDDataPoint? {
-        val cols = splitRow(line)
-        fun col(field: LogField): Float {
-            val idx = c[field] ?: return 0f
-            if (idx < 0 || idx >= cols.size) return 0f
-            return cols[idx].trim().toFloatOrNull() ?: 0f
-        }
-        return try {
-            OBDDataPoint(
-                time = col(LogField.TIME),
-                gear = col(LogField.GEAR),
-                speedKmh = col(LogField.SPEED),
-                rpm = col(LogField.RPM),
-                torqueNm = col(LogField.TORQUE),
-                clutchTorqueNm = col(LogField.CLUTCH_TORQUE),
-                boostBar = col(LogField.BOOST),
-                throttlePct = col(LogField.THROTTLE),
-                accelerationMs2 = col(LogField.ACCELERATION),
-                exhaustPressureBar = col(LogField.EXHAUST_PRESSURE),
-                turboRpm = col(LogField.TURBO_RPM),
-                railPressureBar = col(LogField.RAIL_PRESSURE),
-                ambientTempC = col(LogField.AMBIENT_TEMP),
-                engineTempC = col(LogField.ENGINE_TEMP),
-                transmissionTempC = col(LogField.TRANS_TEMP),
-            )
-        } catch (e: Exception) {
-            null
-        }
+    private fun toPoint(values: FloatArray, c: Map<LogField, Int>): OBDDataPoint {
+        fun col(field: LogField): Float = values.getOrElse(c[field] ?: NOT_FOUND) { 0f }
+        return OBDDataPoint(
+            time = col(LogField.TIME),
+            gear = col(LogField.GEAR),
+            speedKmh = col(LogField.SPEED),
+            rpm = col(LogField.RPM),
+            torqueNm = col(LogField.TORQUE),
+            clutchTorqueNm = col(LogField.CLUTCH_TORQUE),
+            boostBar = col(LogField.BOOST),
+            throttlePct = col(LogField.THROTTLE),
+            accelerationMs2 = col(LogField.ACCELERATION),
+            exhaustPressureBar = col(LogField.EXHAUST_PRESSURE),
+            turboRpm = col(LogField.TURBO_RPM),
+            railPressureBar = col(LogField.RAIL_PRESSURE),
+            ambientTempC = col(LogField.AMBIENT_TEMP),
+            engineTempC = col(LogField.ENGINE_TEMP),
+            transmissionTempC = col(LogField.TRANS_TEMP),
+        )
     }
 
     /** Split on commas, honouring double-quoted fields that contain commas. */

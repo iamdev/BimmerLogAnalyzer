@@ -332,10 +332,12 @@ private fun BoostTimeChart(points: List<OBDDataPoint>, startTime: LocalDateTime?
 @Composable
 private fun TempTimeChart(points: List<OBDDataPoint>, startTime: LocalDateTime?, resetKey: Int) {
     OBDLineChart(
-        series = listOf(
+        series = listOfNotNull(
             ChartSeries("Engine (°C)", points.map { Entry(it.time, it.engineTempC) }, AndroidColor.parseColor("#FF1744")),
             ChartSeries("Trans (°C)", points.map { Entry(it.time, it.transmissionTempC) }, AndroidColor.parseColor("#FF6D00")),
-            ChartSeries("Ambient (°C)", points.map { Entry(it.time, it.ambientTempC) }, AndroidColor.parseColor("#1E90FF")),
+            // Not every log has an ambient column; don't draw a false 0 °C line
+            ChartSeries("Ambient (°C)", points.map { Entry(it.time, it.ambientTempC) }, AndroidColor.parseColor("#1E90FF"))
+                .takeIf { points.any { it.ambientTempC != 0f } },
         ),
         xLabel = if (startTime != null) "เวลา" else "Time (s)",
         yLabel = "Temperature (°C)",

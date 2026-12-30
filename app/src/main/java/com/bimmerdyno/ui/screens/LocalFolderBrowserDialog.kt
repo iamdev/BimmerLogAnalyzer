@@ -151,8 +151,8 @@ private fun LocalFolderBrowserDialog(
                             modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                         )
                     }
-                    // Sort by filename descending (newest first)
-                    val sortedFiles = contents.csvFiles.sortedByDescending { it.name }
+                    // Newest first, whichever filename format the log uses
+                    val sortedFiles = contents.csvFiles.sortedWith(compareBy(LogFileName.NEWEST_FIRST) { it.name })
                     items(sortedFiles) { file ->
                         LogFileRow(file, onClick = { onSelectFile(file) })
                         HorizontalDivider(thickness = 0.5.dp)
