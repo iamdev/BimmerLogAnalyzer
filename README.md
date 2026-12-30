@@ -64,6 +64,13 @@ Current speed of the turbocharger rpm,Rail pressure - actual value bar,
 Ambient temperature ° C,Engine temperature ° C,Transmission oil temperature ° C
 ```
 
+รองรับ log 2 รูปแบบ:
+
+| ชื่อไฟล์ | ช่องที่ไม่ได้อัปเดตในแถวนั้น |
+|---------|------------------------------|
+| `Log-YYYY-MM-DD--HH-mm-ss.csv` | เติมค่าก่อนหน้าซ้ำ |
+| `BimmerLink-Log-YYYY-MM-DD-HH-mm-ss.csv` (header อยู่ในเครื่องหมายคำพูด เช่น `"Vehicle Speed (km/h)"`) | เว้นว่าง — parser ใช้ค่าล่าสุดของคอลัมน์นั้น |
+
 ดูตัวอย่างข้อมูลจริงได้ที่ [`ExampleData/Log-2026-06-09--21-57-04.csv`](ExampleData/Log-2026-06-09--21-57-04.csv)
 
 ---

@@ -15,23 +15,51 @@ object CsvParser {
         }
         if (headerIndex < 0) return emptyList()
 
-        val headers = lines[headerIndex].split(",").map { it.trim().lowercase() }
+        val headers = splitRow(lines[headerIndex]).map { it.lowercase() }
         val colIndex = buildColumnIndex(headers)
 
+        // Latest known value of each column, carried into rows that leave it blank
+        val latest = FloatArray(headers.size)
         val raw = lines.drop(headerIndex + 1)
             .filter { it.isNotBlank() }
-            .mapNotNull { line -> parseLine(line, colIndex) }
+            .map { line ->
+                splitRow(line).forEachIndexed { i, cell ->
+                    if (i < latest.size) cell.toFloatOrNull()?.let { latest[i] = it }
+                }
+                toPoint(latest, colIndex)
+            }
 
         return compact(raw)
     }
 
+    /** Splits a CSV row into trimmed cells; commas inside double quotes are kept. */
+    private fun splitRow(line: String): List<String> {
+        if ('"' !in line) return line.split(",").map { it.trim() }
+        val cells = ArrayList<String>()
+        val cell = StringBuilder()
+        var quoted = false
+        for (ch in line) {
+            when {
+                ch == '"' -> quoted = !quoted
+                ch == ',' && !quoted -> {
+                    cells.add(cell.toString().trim())
+                    cell.clear()
+                }
+                else -> cell.append(ch)
+            }
+        }
+        cells.add(cell.toString().trim())
+        return cells
+    }
+
     /**
-     * The logger streams **one value per row**, carrying every previously-set
-     * value forward, e.g.
+     * The logger streams **one value per row**. `Log-*.csv` repeats every
+     * previously-set value; `BimmerLink-Log-*.csv` leaves the other cells blank
+     * and [parse] carries them forward, so both arrive here as e.g.
      * ```
      * 1,0,0   1,2,0   1,2,3   4,2,3   4,5,3   4,5,6
      * ```
-     * forms only two complete samples: `1,2,3` and `4,5,6`. A complete sample
+     * This forms only two complete samples: `1,2,3` and `4,5,6`. A complete sample
      * is the fully-accumulated row right before the `Time` column advances, so
      * we keep the **last** row of each consecutive equal-time run. When the time
      * column is absent or constant we cannot detect cycle boundaries, so the raw
@@ -70,8 +98,11 @@ object CsvParser {
     )
 
     private fun buildColumnIndex(headers: List<String>): ColIndex {
+        // Keywords are in priority order: the first one that matches any header wins
         fun find(vararg keywords: String) =
-            headers.indexOfFirst { h -> keywords.any { h.contains(it, ignoreCase = true) } }
+            keywords.firstNotNullOfOrNull { k ->
+                headers.indexOfFirst { it.contains(k) }.takeIf { it >= 0 }
+            } ?: -1
 
         return ColIndex(
             time = find("time"),
@@ -80,7 +111,9 @@ object CsvParser {
             rpm = find("engine speed", "rpm"),
             torque = find("current engine torque", "engine torque"),
             clutchTorque = find("clutch torque"),
-            boost = find("boost pressure"),
+            // BimmerLink also logs "absolute source" and "reference" boost columns;
+            // the charts want the relative one: "Boost Pressure (bar) relative"
+            boost = find("boost pressure (bar)", "boost pressure bar", "boost pressure"),
             throttle = find("accelerator pedal", "throttle"),
             accel = find("vehicle acceleration", "acceleration m"),
             exhaustPressure = find("exhaust pressure"),
@@ -92,29 +125,24 @@ object CsvParser {
         )
     }
 
-    private fun parseLine(line: String, c: ColIndex): OBDDataPoint? {
-        val cols = line.split(",")
-        fun col(idx: Int) = if (idx >= 0 && idx < cols.size) cols[idx].trim().toFloatOrNull() ?: 0f else 0f
-        return try {
-            OBDDataPoint(
-                time = col(c.time),
-                gear = col(c.gear),
-                speedKmh = col(c.speed),
-                rpm = col(c.rpm),
-                torqueNm = col(c.torque),
-                clutchTorqueNm = col(c.clutchTorque),
-                boostBar = col(c.boost),
-                throttlePct = col(c.throttle),
-                accelerationMs2 = col(c.accel),
-                exhaustPressureBar = col(c.exhaustPressure),
-                turboRpm = col(c.turboRpm),
-                railPressureBar = col(c.railPressure),
-                ambientTempC = col(c.ambientTemp),
-                engineTempC = col(c.engineTemp),
-                transmissionTempC = col(c.transTemp),
-            )
-        } catch (e: Exception) {
-            null
-        }
+    private fun toPoint(values: FloatArray, c: ColIndex): OBDDataPoint {
+        fun col(idx: Int) = values.getOrElse(idx) { 0f }
+        return OBDDataPoint(
+            time = col(c.time),
+            gear = col(c.gear),
+            speedKmh = col(c.speed),
+            rpm = col(c.rpm),
+            torqueNm = col(c.torque),
+            clutchTorqueNm = col(c.clutchTorque),
+            boostBar = col(c.boost),
+            throttlePct = col(c.throttle),
+            accelerationMs2 = col(c.accel),
+            exhaustPressureBar = col(c.exhaustPressure),
+            turboRpm = col(c.turboRpm),
+            railPressureBar = col(c.railPressure),
+            ambientTempC = col(c.ambientTemp),
+            engineTempC = col(c.engineTemp),
+            transmissionTempC = col(c.transTemp),
+        )
     }
 }

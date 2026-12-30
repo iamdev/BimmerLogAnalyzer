@@ -7,14 +7,18 @@ import java.util.regex.Pattern
 
 object LogFileName {
 
-    // Log-2026-06-09--21-57-04.csv
+    // Log-2026-06-09--21-57-04.csv or BimmerLink-Log-2026-12-28-08-22-41.csv
     private val PATTERN = Pattern.compile(
-        """Log-(\d{4})-(\d{2})-(\d{2})--(\d{2})-(\d{2})-(\d{2})\.csv""",
+        """Log-(\d{4})-(\d{2})-(\d{2})--?(\d{2})-(\d{2})-(\d{2})\.csv""",
         Pattern.CASE_INSENSITIVE
     )
 
     private val DISPLAY_FORMATTER = DateTimeFormatter.ofPattern("EEE d MMM yyyy  HH:mm:ss")
     private val SHORT_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
+
+    /** Orders filenames newest first by session start; names without a datetime go last. */
+    val NEWEST_FIRST: Comparator<String> =
+        compareByDescending<String> { parseStartTime(it) }.thenByDescending { it }
 
     /** Parse start datetime from filename. Returns null if filename doesn't match pattern. */
     fun parseStartTime(fileName: String): LocalDateTime? {
